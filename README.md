@@ -1,5 +1,5 @@
 
-# galileo-probe
+# Galileo_probe
 
 **A stdlib-first, vendor-neutral ground-truth geotagging primitive for field
 observations and drone imagery.** MIT licensed.
