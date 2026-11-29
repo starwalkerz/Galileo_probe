@@ -1,0 +1,11 @@
+galileo-probe/
+├── LICENSE
+├── README.md
+├── pyproject.toml
+├── galileo_probe/
+│   ├── __init__.py
+│   ├── core.py
+│   └── has_bridge.py
+└── tests/
+    ├── test_core.py
+    └── test_has_bridge.py
