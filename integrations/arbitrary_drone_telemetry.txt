@@ -1,0 +1,31 @@
+from galileo_probe.integrations.drone_user_defined import (
+    DroneFieldMapping,
+    adapt_drone_observation,
+)
+
+telemetry = {
+    "gps_lat": -0.4212,
+    "gps_lon": 35.2378,
+    "ellipsoid_alt": 1824.52,
+    "utc": "2026-11-30T08:30:14Z",
+    "horizontal_error": 0.18,
+    "vertical_error": 0.32,
+    "photo_event": "IMG_0042",
+    "gnss_receiver": "Example receiver",
+}
+
+mapping = DroneFieldMapping(
+    latitude="gps_lat",
+    longitude="gps_lon",
+    altitude="ellipsoid_alt",
+    timestamp="utc",
+    horizontal_accuracy="horizontal_error",
+    vertical_accuracy="vertical_error",
+    camera_trigger="photo_event",
+    receiver="gnss_receiver",
+)
+
+manifest = adapt_drone_observation(
+    telemetry,
+    mapping=mapping,
+)

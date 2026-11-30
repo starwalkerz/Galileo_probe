@@ -1,0 +1,16 @@
+from galileo_probe.integrations.drone_mavlink import (
+    connect_mavlink,
+    read_observations,
+)
+
+connection = connect_mavlink(
+    "/dev/ttyUSB0",
+    baud=57600,
+)
+
+for observation in read_observations(
+    connection,
+    max_messages=10,
+):
+
+    print(observation)

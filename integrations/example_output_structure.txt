@@ -1,0 +1,10 @@
+{
+  "latitude": -0.4212,
+  "longitude": 35.2378,
+  "altitude": 1824.52,
+  "source_message": "GPS_RAW_INT",
+  "gps_fix_type": 6,
+  "satellites_visible": 18,
+  "h_acc_m": 0.12,
+  "v_acc_m": 0.18
+}
