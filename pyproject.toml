@@ -14,8 +14,15 @@ authors = [{ name = "starwalkerz" }]
 dependencies = []
 
 [project.optional-dependencies]
-drone = ["pymavlink>=2.4", "piexif>=1.1"]
-dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10", "build>=1.2"]
+drone = [
+    "pymavlink>=2.4",
+]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+    "mypy>=1.10",
+    "build>=1.2",
+]
 
 [project.scripts]
 galileo-probe = "galileo_probe.core:main"
