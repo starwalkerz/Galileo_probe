@@ -16,9 +16,11 @@ import argparse
 import json
 import math
 import sys
+
 from collections.abc import Mapping
 from datetime import datetime, timezone
 from typing import Any
+
 
 SCHEMA_NAME = "galileo-probe.ground_truth"
 SCHEMA_VERSION = "1.0.0"
@@ -47,7 +49,12 @@ def _finite_number(
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValidationError(f"{name} must be a number")
 
-    result = float(value)
+    try:
+        result = float(value)
+    except (OverflowError, ValueError):
+        raise ValidationError(
+            f"{name} is outside the supported numeric range"
+        ) from None
 
     if not math.isfinite(result):
         raise ValidationError(f"{name} must be finite")
@@ -59,6 +66,8 @@ def _finite_number(
 
 
 def _non_empty_string(name: str, value: Any) -> str:
+    """Validate and normalize a non-empty string."""
+
     if not isinstance(value, str) or not value.strip():
         raise ValidationError(f"{name} must be a non-empty string")
 
@@ -91,6 +100,8 @@ def _optional_mapping(
     name: str,
     value: Mapping[str, Any] | None,
 ) -> dict[str, Any] | None:
+    """Validate an optional JSON-compatible mapping."""
+
     if value is None:
         return None
 
@@ -168,6 +179,11 @@ def build_ground_truth_manifest(
         "osnma_status",
         osnma_status,
     )
+
+    if osnma_authenticated and osnma_status == "not_checked":
+        raise ValidationError(
+            "osnma_authenticated cannot be true when osnma_status is 'not_checked'"
+        )
 
     position: dict[str, Any] = {
         "latitude_deg": lat,
@@ -287,7 +303,6 @@ def main() -> int:
             osnma_authenticated=False,
             osnma_status="not_checked",
         )
-
         print(serialize_manifest(example))
 
     else:
