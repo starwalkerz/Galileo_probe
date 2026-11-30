@@ -81,6 +81,18 @@ def test_boolean_is_not_numeric():
         )
 
 
+def test_numeric_overflow_rejected():
+    with pytest.raises(ValidationError):
+        build_ground_truth_manifest(
+            latitude_deg=10**10000,
+            longitude_deg=0,
+            timestamp="2026-11-30T08:30:00Z",
+            h_acc_m=1,
+            v_acc_m=1,
+            correction_source="has_e6b",
+        )
+
+
 def test_invalid_correction_source():
     with pytest.raises(ValidationError):
         build_ground_truth_manifest(
@@ -135,6 +147,36 @@ def test_authentication_is_not_inferred():
 
     assert manifest["osnma"]["osnma_authenticated"] is False
     assert manifest["osnma"]["status"] == "not_checked"
+
+
+def test_authenticated_flag_requires_checked_status():
+    with pytest.raises(ValidationError):
+        build_ground_truth_manifest(
+            latitude_deg=0,
+            longitude_deg=0,
+            timestamp="2026-11-30T08:30:00Z",
+            h_acc_m=1,
+            v_acc_m=1,
+            correction_source="has_e6b",
+            osnma_authenticated=True,
+            osnma_status="not_checked",
+        )
+
+
+def test_authenticated_flag_can_be_supplied_with_status():
+    manifest = build_ground_truth_manifest(
+        latitude_deg=0,
+        longitude_deg=0,
+        timestamp="2026-11-30T08:30:00Z",
+        h_acc_m=1,
+        v_acc_m=1,
+        correction_source="has_e6b",
+        osnma_authenticated=True,
+        osnma_status="authenticated",
+    )
+
+    assert manifest["osnma"]["osnma_authenticated"] is True
+    assert manifest["osnma"]["status"] == "authenticated"
 
 
 def test_non_json_provenance_rejected():
