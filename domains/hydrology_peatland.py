@@ -1,69 +1,30 @@
-"""Hydrological and peatland field observations."""
+
+"""Hydrology and peatland observation annotations."""
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
-from ._common import (
-    make_payload,
-    reject_unknown_fields,
-    require_number,
-)
+from ._common import build_domain_annotation
 
 
-ALLOWED_FIELDS = {
-    "site_id",
-    "measurement_id",
-    "water_table_depth_m",
-    "elevation_m",
-    "drainage_class",
-    "flood_marker",
-    "flood_depth_m",
-    "water_flow_direction",
-    "measurement_method",
-    "instrument_id",
-    "notes",
-}
-
-
-def build_hydrology_peatland(
-    manifest: Mapping[str, Any],
-    records: list[dict[str, Any]],
-    expected_grid: Mapping[str, Any] | None = None,
+def build_hydrology_annotation(
+    *,
+    measurements: Mapping[str, Any],
+    provenance: Mapping[str, Any] | None = None,
+    observation_reference: str | None = None,
+    timestamp: str | None = None,
 ) -> dict[str, Any]:
+    """Record supplied hydrology and peatland measurements.
 
-    for index, record in enumerate(records):
+    No water-table, flow, moisture, or emissions model is implied.
+    """
 
-        reject_unknown_fields(
-            record,
-            ALLOWED_FIELDS,
-        )
-
-        for field in (
-            "water_table_depth_m",
-            "elevation_m",
-            "flood_depth_m",
-        ):
-
-            if field in record:
-                require_number(
-                    record[field],
-                    field,
-                )
-
-        if "flood_marker" in record:
-
-            if not isinstance(
-                record["flood_marker"],
-                bool,
-            ):
-                raise TypeError(
-                    "flood_marker must be boolean"
-                )
-
-    return make_payload(
+    return build_domain_annotation(
         domain="hydrology_peatland",
-        manifest=manifest,
-        records=records,
-        expected_grid=expected_grid,
+        measurements=measurements,
+        provenance=provenance,
+        observation_reference=observation_reference,
+        timestamp=timestamp,
     )
