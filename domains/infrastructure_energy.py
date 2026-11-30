@@ -1,85 +1,31 @@
-"""Geotagged energy and infrastructure field inspections."""
+
+"""Infrastructure and energy observation annotations."""
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
-from ._common import (
-    make_payload,
-    reject_unknown_fields,
-    require_integer,
-    require_number,
-)
+from ._common import build_domain_annotation
 
 
-ALLOWED_FIELDS = {
-    "asset_id",
-    "asset_type",
-    "inspection_id",
-    "camera_trigger_id",
-    "thermal_c",
-    "irradiance_w_m2",
-    "wind_speed_m_s",
-    "voltage_v",
-    "current_a",
-    "inspection_label",
-    "damage_class",
-    "pixel_index",
-    "notes",
-}
-
-
-def build_infrastructure_energy(
-    manifest: Mapping[str, Any],
-    records: list[dict[str, Any]],
-    expected_grid: Mapping[str, Any] | None = None,
+def build_infrastructure_annotation(
+    *,
+    measurements: Mapping[str, Any],
+    provenance: Mapping[str, Any] | None = None,
+    observation_reference: str | None = None,
+    timestamp: str | None = None,
 ) -> dict[str, Any]:
+    """Record supplied infrastructure or energy measurements.
 
-    for index, record in enumerate(records):
+    No engineering certification, structural assessment,
+    or energy-performance calculation is implied.
+    """
 
-        reject_unknown_fields(
-            record,
-            ALLOWED_FIELDS,
-        )
-
-        for field in (
-            "thermal_c",
-            "irradiance_w_m2",
-            "wind_speed_m_s",
-            "voltage_v",
-            "current_a",
-        ):
-
-            if field in record:
-                require_number(
-                    record[field],
-                    field,
-                )
-
-        for field in (
-            "irradiance_w_m2",
-            "wind_speed_m_s",
-            "voltage_v",
-            "current_a",
-        ):
-
-            if field in record:
-                require_number(
-                    record[field],
-                    field,
-                    minimum=0,
-                )
-
-        if "pixel_index" in record:
-            require_integer(
-                record["pixel_index"],
-                "pixel_index",
-                minimum=0,
-            )
-
-    return make_payload(
+    return build_domain_annotation(
         domain="infrastructure_energy",
-        manifest=manifest,
-        records=records,
-        expected_grid=expected_grid,
+        measurements=measurements,
+        provenance=provenance,
+        observation_reference=observation_reference,
+        timestamp=timestamp,
     )
