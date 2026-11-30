@@ -1,75 +1,31 @@
-"""Georeferenced perimeter waypoint and boundary observations."""
+
+"""Boundary and cadastral observation annotations."""
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
-from ._common import (
-    make_payload,
-    reject_unknown_fields,
-    require_integer,
-    require_number,
-)
+from ._common import build_domain_annotation
 
 
-ALLOWED_FIELDS = {
-    "waypoint_id",
-    "perimeter_order",
-    "latitude",
-    "longitude",
-    "ellipsoid_height_m",
-    "polygon_id",
-    "geojson",
-    "boundary_marker_type",
-    "notes",
-}
-
-
-def build_boundary_cadastre(
-    manifest: Mapping[str, Any],
-    records: list[dict[str, Any]],
-    expected_grid: Mapping[str, Any] | None = None,
+def build_boundary_annotation(
+    *,
+    measurements: Mapping[str, Any],
+    provenance: Mapping[str, Any] | None = None,
+    observation_reference: str | None = None,
+    timestamp: str | None = None,
 ) -> dict[str, Any]:
+    """Record supplied boundary or cadastral observations.
 
-    for index, record in enumerate(records):
+    This function does not establish legal boundaries,
+    ownership, or survey-grade positional accuracy.
+    """
 
-        reject_unknown_fields(
-            record,
-            ALLOWED_FIELDS,
-        )
-
-        if "latitude" in record:
-            require_number(
-                record["latitude"],
-                "latitude",
-                minimum=-90,
-                maximum=90,
-            )
-
-        if "longitude" in record:
-            require_number(
-                record["longitude"],
-                "longitude",
-                minimum=-180,
-                maximum=180,
-            )
-
-        if "ellipsoid_height_m" in record:
-            require_number(
-                record["ellipsoid_height_m"],
-                "ellipsoid_height_m",
-            )
-
-        if "perimeter_order" in record:
-            require_integer(
-                record["perimeter_order"],
-                "perimeter_order",
-                minimum=0,
-            )
-
-    return make_payload(
+    return build_domain_annotation(
         domain="boundary_cadastre",
-        manifest=manifest,
-        records=records,
-        expected_grid=expected_grid,
+        measurements=measurements,
+        provenance=provenance,
+        observation_reference=observation_reference,
+        timestamp=timestamp,
     )
