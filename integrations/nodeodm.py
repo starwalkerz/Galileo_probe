@@ -54,10 +54,17 @@ def _number(
     *,
     minimum: float | None = None,
 ) -> float:
+    """Validate and normalize a finite numeric value."""
+
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise NodeODMExportError(f"{name} must be numeric")
 
-    result = float(value)
+    try:
+        result = float(value)
+    except (OverflowError, ValueError):
+        raise NodeODMExportError(
+            f"{name} is outside the supported numeric range"
+        ) from None
 
     if not math.isfinite(result):
         raise NodeODMExportError(f"{name} must be finite")
@@ -69,7 +76,7 @@ def _number(
 
 
 def _image_name(camera_trigger: Any) -> str:
-    """Extract a filename from the camera-trigger metadata."""
+    """Extract a safe image basename from camera-trigger metadata."""
 
     if not isinstance(camera_trigger, Mapping):
         raise NodeODMExportError(
@@ -78,26 +85,25 @@ def _image_name(camera_trigger: Any) -> str:
 
     value = camera_trigger.get("image_name") or camera_trigger.get("filename")
 
-    if not isinstance(value, str) or not value.strip():
+    if not isinstance(value, str) or not value:
         raise NodeODMExportError(
             "camera_trigger must contain a non-empty image filename"
         )
 
-    value = value.strip()
+    if value != value.strip() or any(char.isspace() for char in value):
+        raise NodeODMExportError(
+            "Image filename must not contain whitespace"
+        )
 
     if (
         "/" in value
         or "\\" in value
         or Path(value).name != value
         or value in {".", ".."}
+        or "\x00" in value
     ):
         raise NodeODMExportError(
             "Image filename must be a basename, not a path"
-        )
-
-    if any(char.isspace() for char in value):
-        raise NodeODMExportError(
-            "Image filename must not contain whitespace"
         )
 
     return value
@@ -125,7 +131,7 @@ def _validate_manifest(
     if manifest.get("schema_version") != SCHEMA_VERSION:
         raise NodeODMExportError("Unsupported ground-truth schema version")
 
-       correction_source = manifest.get("correction_source")
+    correction_source = manifest.get("correction_source")
 
     if (
         not isinstance(correction_source, str)
@@ -192,7 +198,9 @@ def _validate_manifest(
     osnma = manifest.get("osnma")
 
     if not isinstance(osnma, Mapping):
-        raise NodeODMExportError("Manifest OSNMA metadata must be a mapping")
+        raise NodeODMExportError(
+            "Manifest OSNMA metadata must be a mapping"
+        )
 
     authenticated = osnma.get("osnma_authenticated")
 
@@ -243,6 +251,14 @@ def render_geo_txt(
         raise NodeODMExportError(
             "Only EPSG:4326 is supported. Reproject coordinates externally "
             "before adding other projection support."
+        )
+
+    if not isinstance(include_accuracy, bool):
+        raise NodeODMExportError("include_accuracy must be boolean")
+
+    if not isinstance(require_osnma_authenticated, bool):
+        raise NodeODMExportError(
+            "require_osnma_authenticated must be boolean"
         )
 
     if max_h_acc_m is not None:
@@ -320,9 +336,7 @@ def render_geo_txt(
             "No eligible camera observations remain for export"
         )
 
-    content = "\n".join(
-        [projection, *rows]
-    ) + "\n"
+    content = "\n".join([projection, *rows]) + "\n"
 
     report = {
         "schema": "galileo-probe.nodeodm-export",
@@ -361,8 +375,12 @@ def export_geo_txt(
 ) -> dict[str, Any]:
     """Export geo.txt and optionally a JSON audit report.
 
-    Writes atomically to avoid leaving partially written exports.
+    Each output file is written atomically to avoid partial file contents.
+    The two-file operation as a whole is not transactional.
     """
+
+    if not isinstance(write_report, bool):
+        raise NodeODMExportError("write_report must be boolean")
 
     content, report = render_geo_txt(
         manifests,
@@ -415,16 +433,18 @@ def export_geo_txt(
                 except FileNotFoundError:
                     pass
 
+    report["geo_path"] = str(destination)
+
+    if write_report:
+        report_path = destination.with_name("geo.report.json")
+        report["report_path"] = str(report_path)
+
     atomic_write(
         destination,
         content,
     )
 
     if write_report:
-        report_path = destination.with_name(
-            "geo.report.json"
-        )
-
         atomic_write(
             report_path,
             json.dumps(
@@ -435,9 +455,5 @@ def export_geo_txt(
                 sort_keys=True,
             ) + "\n",
         )
-
-        report["report_path"] = str(report_path)
-
-    report["geo_path"] = str(destination)
 
     return report
