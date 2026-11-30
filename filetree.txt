@@ -1,4 +1,21 @@
-galileo-probe/
+galileo_probe/
+├── __init__.py
+├── core.py
+├── has_bridge.py
+├── integrations/
+│   ├── __init__.py
+│   ├── drone_user_defined.py
+│   ├── drone_mavlink.py
+│   └── nodeodm.py
+└── domains/
+    ├── __init__.py
+    ├── _common.py
+    ├── user_defined.py
+    ├── canopy_agroforestry.py
+    ├── boundary_cadastre.py
+    ├── hydrology_peatland.py
+    ├── soil_carbon_sampling.py
+    └── infrastructure_energy.pygalileo-probe/
 ├── LICENSE
 ├── README.md
 ├── pyproject.toml
