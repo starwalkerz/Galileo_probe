@@ -30,7 +30,9 @@ def make_manifest(
         correction_source="has_e6b",
         ellipsoid_height_m=1824.52,
         osnma_authenticated=authenticated,
-        osnma_status="not_checked",
+        osnma_status=(
+            "authenticated" if authenticated else "not_checked"
+        ),
         camera_trigger={
             "image_name": image_name,
         },
@@ -38,18 +40,14 @@ def make_manifest(
 
 
 def test_geo_txt_header():
-    content, report = render_geo_txt(
-        [make_manifest()]
-    )
+    content, report = render_geo_txt([make_manifest()])
 
     assert content.splitlines()[0] == "EPSG:4326"
     assert report["included_images"] == 1
 
 
 def test_geo_txt_coordinate_order():
-    content, _ = render_geo_txt(
-        [make_manifest()]
-    )
+    content, _ = render_geo_txt([make_manifest()])
 
     fields = content.splitlines()[1].split()
 
@@ -60,9 +58,7 @@ def test_geo_txt_coordinate_order():
 
 
 def test_geo_txt_accuracy_columns():
-    content, _ = render_geo_txt(
-        [make_manifest()]
-    )
+    content, _ = render_geo_txt([make_manifest()])
 
     fields = content.splitlines()[1].split()
 
@@ -169,11 +165,7 @@ def test_duplicate_image_names_rejected():
 def test_empty_export_rejected():
     with pytest.raises(NodeODMExportError):
         render_geo_txt(
-            [
-                make_manifest(
-                    authenticated=False,
-                )
-            ],
+            [make_manifest(authenticated=False)],
             require_osnma_authenticated=True,
         )
 
@@ -214,7 +206,8 @@ def test_export_writes_geo_and_report(tmp_path):
 
     assert data["included_images"] == 1
     assert report["included_images"] == 1
-    assert report["geo_path"] == str(output)
+    assert data["geo_path"] == str(output)
+    assert data["report_path"] == str(report_path)
 
 
 def test_export_requires_geo_txt_filename(tmp_path):
