@@ -1,0 +1,102 @@
+from galileo_probe.domains import (
+    build_user_defined,
+    build_canopy_agroforestry,
+    build_soil_carbon_sampling,
+)
+
+# This is an example manifest.
+# It is not a real GNSS observation.
+manifest = {
+    "schema": "galileo-probe.ground_truth",
+    "schema_version": "1.0.0",
+    "observations": [],
+    "h_acc_m": 0.20,
+    "v_acc_m": 0.35,
+    "osnma_status": "verified",
+    "authenticated": True,
+    "correction_source": "has_e6b",
+    "correction_timestamp": "2026-11-30T06:00:00Z",
+    "geo_probe_grid_alignment": {
+        "grid_id": "field-a-sentinel-grid",
+        "crs": "EPSG:4326",
+        "width": 1024,
+        "height": 1024,
+        "transform": [
+            0.0001,
+            0,
+            35.0,
+            0,
+            -0.0001,
+            -0.5,
+        ],
+        "pixel_size": [
+            0.0001,
+            0.0001,
+        ],
+    },
+}
+
+grid = manifest["geo_probe_grid_alignment"]
+
+# Custom field protocol
+custom = build_user_defined(
+    manifest,
+    records=[
+        {
+            "soil_ph": 6.4,
+            "tree_cover": "moderate",
+            "plot_id": "A-12",
+        }
+    ],
+    field_schema={
+        "soil_ph": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 14,
+            "required": True,
+        },
+        "tree_cover": {
+            "type": "string",
+        },
+        "plot_id": {
+            "type": "string",
+            "required": True,
+        },
+    },
+    expected_grid=grid,
+)
+
+# Canopy measurements
+canopy = build_canopy_agroforestry(
+    manifest,
+    records=[
+        {
+            "plot_id": "A-12",
+            "tree_id": "T-03",
+            "canopy_height_m": 8.4,
+            "crown_diameter_m": 5.2,
+            "shade_tree_density_ha": 37,
+            "understory_label": "coffee",
+            "pixel_index": 14852,
+        }
+    ],
+    expected_grid=grid,
+)
+
+# Soil sampling
+soil = build_soil_carbon_sampling(
+    manifest,
+    records=[
+        {
+            "sample_id": "SOIL-A12-001",
+            "plot_id": "A-12",
+            "depth_top_cm": 0,
+            "depth_bottom_cm": 30,
+            "bulk_density_g_cm3": 1.12,
+            "organic_carbon_pct": 3.8,
+            "lab_method": "documented-lab-method",
+            "pixel_index": 14852,
+        }
+    ],
+    expected_grid=grid,
+)
