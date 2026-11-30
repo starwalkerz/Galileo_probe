@@ -127,9 +127,12 @@ def _validate_manifest(
     if manifest.get("schema_version") != SCHEMA_VERSION:
         raise NodeODMExportError("Unsupported ground-truth schema version")
 
-    correction_source = manifest.get("correction_source")
+       correction_source = manifest.get("correction_source")
 
-    if correction_source not in CORRECTION_SOURCES:
+    if (
+        not isinstance(correction_source, str)
+        or correction_source not in CORRECTION_SOURCES
+    ):
         raise NodeODMExportError(
             "Manifest contains an unsupported correction source"
         )
