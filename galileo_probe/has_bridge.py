@@ -1,10 +1,12 @@
 
-"""Thin subprocess adapter for external Galileo HAS/PPP decoders.
+"""Subprocess bridge for external Galileo HAS/PPP decoders.
 
-No decoder is bundled. Configure an executable explicitly; its stdout must
-contain one JSON object per line. Decoder-specific parsing belongs in an
-adapter, not in the core schema module.
+No decoder is bundled.
+
+The external executable must emit one JSON object per stdout line.
+The bridge does not interpret or authenticate decoder claims.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -18,17 +20,27 @@ from typing import Any
 
 
 class BridgeError(RuntimeError):
-    """Raised for decoder launch or output failures."""
+    """Raised for decoder launch, timeout, or output failures."""
 
 
 def decoder_command_from_env() -> list[str]:
-    raw = os.environ.get("GALILEO_PROBE_HAS_COMMAND", "").strip()
+    raw = os.environ.get(
+        "GALILEO_PROBE_HAS_COMMAND",
+        "",
+    ).strip()
+
     if not raw:
         raise BridgeError(
-            "Set GALILEO_PROBE_HAS_COMMAND to an installed HAS decoder command; "
-            "no decoder is bundled."
+            "Set GALILEO_PROBE_HAS_COMMAND to an installed "
+            "HAS decoder command; no decoder is bundled."
         )
-    return shlex.split(raw)
+
+    command = shlex.split(raw)
+
+    if not command:
+        raise BridgeError("decoder command cannot be empty")
+
+    return command
 
 
 def stream_json_lines(
@@ -36,67 +48,120 @@ def stream_json_lines(
     *,
     timeout_seconds: float | None = None,
 ) -> Iterator[dict[str, Any]]:
-    """Yield JSON objects emitted by a decoder process, preserving line order."""
+    """Yield JSON objects emitted by an external decoder.
+
+    The decoder process is completed before its records are yielded.
+    This guarantees timeout handling and prevents stderr pipe deadlocks.
+    """
+
     if not command:
         raise BridgeError("decoder command cannot be empty")
+
+    if timeout_seconds is not None and timeout_seconds <= 0:
+        raise BridgeError("timeout_seconds must be greater than zero")
+
     try:
-        process = subprocess.Popen(
+        completed = subprocess.run(
             list(command),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
             encoding="utf-8",
             errors="strict",
+            timeout=timeout_seconds,
+            check=False,
         )
-    except OSError as exc:
-        raise BridgeError(f"could not start decoder: {exc}") from exc
 
-    assert process.stdout is not None
-    try:
-        for line_number, line in enumerate(process.stdout, start=1):
-            if not line.strip():
-                continue
-            try:
-                payload = json.loads(line)
-            except json.JSONDecodeError as exc:
-                process.kill()
-                raise BridgeError(f"invalid JSON on decoder stdout line {line_number}") from exc
-            if not isinstance(payload, dict):
-                process.kill()
-                raise BridgeError(f"decoder stdout line {line_number} is not a JSON object")
-            yield payload
-        return_code = process.wait(timeout=timeout_seconds)
-        if return_code != 0:
-            stderr = process.stderr.read() if process.stderr is not None else ""
-            raise BridgeError(f"decoder exited {return_code}: {stderr[-2000:]}")
     except subprocess.TimeoutExpired as exc:
-        process.kill()
-        process.wait()
         raise BridgeError("decoder timed out") from exc
-    finally:
-        if process.poll() is None:
-            process.kill()
-            process.wait()
-        process.stdout.close()
-        if process.stderr is not None:
-            process.stderr.close()
+
+    except (OSError, UnicodeError) as exc:
+        raise BridgeError(f"could not execute decoder: {exc}") from exc
+
+    if completed.returncode != 0:
+        stderr = completed.stderr[-2000:]
+
+        raise BridgeError(
+            f"decoder exited {completed.returncode}: {stderr}"
+        )
+
+    for line_number, line in enumerate(
+        completed.stdout.splitlines(),
+        start=1,
+    ):
+        if not line.strip():
+            continue
+
+        try:
+            payload = json.loads(line)
+
+        except json.JSONDecodeError as exc:
+            raise BridgeError(
+                f"invalid JSON on decoder stdout line {line_number}"
+            ) from exc
+
+        if not isinstance(payload, dict):
+            raise BridgeError(
+                f"decoder stdout line {line_number} "
+                "is not a JSON object"
+            )
+
+        try:
+            json.dumps(payload, allow_nan=False)
+
+        except (TypeError, ValueError) as exc:
+            raise BridgeError(
+                f"decoder stdout line {line_number} "
+                "contains non-standard JSON values"
+            ) from exc
+
+        yield payload
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
         prog="galileo-probe-has-bridge",
-        description="Stream JSON-line output from an external HAS decoder.",
+        description=(
+            "Read JSON-line output from an external HAS decoder."
+        ),
     )
-    parser.add_argument("command", nargs="*", help="decoder command (otherwise use environment)")
-    parser.add_argument("--timeout", type=float, default=None)
+
+    parser.add_argument(
+        "command",
+        nargs="*",
+        help="Decoder command; otherwise use environment configuration.",
+    )
+
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=None,
+    )
+
     args = parser.parse_args()
+
     try:
         command = args.command or decoder_command_from_env()
-        for record in stream_json_lines(command, timeout_seconds=args.timeout):
-            print(json.dumps(record, allow_nan=False, separators=(",", ":")))
+
+        for record in stream_json_lines(
+            command,
+            timeout_seconds=args.timeout,
+        ):
+            print(
+                json.dumps(
+                    record,
+                    allow_nan=False,
+                    separators=(",", ":"),
+                )
+            )
+
     except (BridgeError, ValueError) as exc:
-        print(f"error: {exc}", file=sys.stderr)
+        print(
+            f"error: {exc}",
+            file=sys.stderr,
+        )
         return 2
+
     return 0
 
 
