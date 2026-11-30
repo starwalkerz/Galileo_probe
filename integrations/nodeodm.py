@@ -76,30 +76,28 @@ def _image_name(camera_trigger: Any) -> str:
             "camera_trigger must contain an image filename"
         )
 
-    value = camera_trigger.get("image_name")
-
-    if value is None:
-        value = camera_trigger.get("filename")
+    value = camera_trigger.get("image_name") or camera_trigger.get("filename")
 
     if not isinstance(value, str) or not value.strip():
         raise NodeODMExportError(
-            "camera_trigger.image_name or camera_trigger.filename "
-            "must be a non-empty string"
+            "camera_trigger must contain a non-empty image filename"
         )
 
     value = value.strip()
 
-    if any(character.isspace() for character in value):
-        raise NodeODMExportError(
-            "Image filenames cannot contain whitespace in ODM geo.txt"
-        )
-
-    if "\x00" in value:
-        raise NodeODMExportError("Image filename contains a null character")
-
-    if Path(value).name != value or value in {".", ".."}:
+    if (
+        "/" in value
+        or "\\" in value
+        or Path(value).name != value
+        or value in {".", ".."}
+    ):
         raise NodeODMExportError(
             "Image filename must be a basename, not a path"
+        )
+
+    if any(char.isspace() for char in value):
+        raise NodeODMExportError(
+            "Image filename must not contain whitespace"
         )
 
     return value
